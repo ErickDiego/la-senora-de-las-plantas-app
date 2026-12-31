@@ -50,8 +50,55 @@ VALID_MODELS = [
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
-    "gemini-2.0-flash",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.1-pro",
 ]
+
+
+def fetch_available_models(api_key):
+    """Consulta a Gemini API los modelos reales disponibles para generateContent."""
+    if not api_key:
+        return list(VALID_MODELS)
+    url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"
+    req = urllib.request.Request(
+        url,
+        headers={"x-goog-api-key": api_key},
+        method="GET",
+    )
+    ctx = ssl.create_default_context()
+    with urllib.request.urlopen(req, timeout=15, context=ctx) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    models = []
+    skip_tokens = ("embedding", "imagen", "veo", "tts", "audio", "robotics", "computer-use", "deep-research")
+    for m in data.get("models") or []:
+        methods = m.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        raw_name = str(m.get("name") or "")
+        model_id = raw_name.replace("models/", "", 1)
+        low = model_id.lower()
+        if not low.startswith("gemini-"):
+            continue
+        if any(tok in low for tok in skip_tokens):
+            continue
+        models.append(model_id)
+
+    # Priorizar modelos flash/pro más recientes arriba
+    def sort_key(name):
+        if "flash" in name and "lite" not in name and "preview" not in name:
+            tier = 0
+        elif "flash" in name:
+            tier = 1
+        elif "pro" in name and "preview" not in name:
+            tier = 2
+        else:
+            tier = 3
+        return (tier, name)
+
+    models = sorted(set(models), key=sort_key)
+    return models or list(VALID_MODELS)
 
 
 def ensure_dirs():
@@ -610,6 +657,19 @@ class GardenHandler(BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/api/models":
+            cfg = read_config()
+            eff_key = get_effective_api_key(cfg)
+            if not eff_key:
+                self.send_json({"models": list(VALID_MODELS), "live": False})
+                return
+            try:
+                live_models = fetch_available_models(eff_key)
+                self.send_json({"models": live_models, "live": True})
+            except Exception as e:
+                self.send_json({"models": list(VALID_MODELS), "live": False, "warning": str(e)})
+            return
+
         if path == "/api/plants":
             garden = read_garden()
             self.send_json(garden)
@@ -681,8 +741,10 @@ class GardenHandler(BaseHTTPRequestHandler):
                     cfg["apiKey"] = ""
                 elif key_val != "":
                     cfg["apiKey"] = key_val
-            if "model" in body and body["model"] in VALID_MODELS:
-                cfg["model"] = body["model"]
+            if "model" in body and isinstance(body["model"], str):
+                m_val = body["model"].strip()
+                if re.match(r"^[a-zA-Z0-9._-]{3,80}$", m_val):
+                    cfg["model"] = m_val
             if "season" in body and body["season"] in ("verano", "otono", "invierno", "primavera"):
                 cfg["season"] = body["season"]
             if isinstance(body.get("household"), dict):
@@ -767,6 +829,19 @@ class GardenHandler(BaseHTTPRequestHandler):
             return
 
         # Create plant in garden
+        if path == "/api/models":
+            cfg = read_config()
+            eff_key = get_effective_api_key(cfg)
+            if not eff_key:
+                self.send_json({"models": list(VALID_MODELS), "live": False})
+                return
+            try:
+                live_models = fetch_available_models(eff_key)
+                self.send_json({"models": live_models, "live": True})
+            except Exception as e:
+                self.send_json({"models": list(VALID_MODELS), "live": False, "warning": str(e)})
+            return
+
         if path == "/api/plants":
             cfg = read_config()
             try:

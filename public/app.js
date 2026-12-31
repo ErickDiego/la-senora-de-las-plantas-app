@@ -9,7 +9,8 @@ const state = {
     hasApiKey: false,
     apiKeyMasked: "",
     model: "gemini-2.5-flash",
-    validModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"],
+    validModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-pro"],
+    liveModelsLoaded: false,
     season: "verano",
     household: {
       hasCats: true,
@@ -259,10 +260,21 @@ function compressImageFile(file, maxDim = 1280, quality = 0.85) {
 
 async function refreshData() {
   const [cfg, garden] = await Promise.all([api("/api/config"), api("/api/plants")]);
-  state.config = cfg;
+  state.config = { ...state.config, ...cfg };
   state.plants = garden.plants || [];
   if (!state.analyzeDraft.season) {
     state.analyzeDraft.season = cfg.season || "verano";
+  }
+  if (cfg.hasApiKey && !state.config.liveModelsLoaded) {
+    try {
+      const mRes = await api("/api/models");
+      if (Array.isArray(mRes.models) && mRes.models.length) {
+        state.config.validModels = mRes.models;
+        state.config.liveModelsLoaded = Boolean(mRes.live);
+      }
+    } catch {
+      // mantiene lista por defecto si falla consulta
+    }
   }
   syncChrome();
 }
@@ -1590,14 +1602,20 @@ function renderSettingsView() {
             <input type="password" id="cfg-apikey" placeholder="${cfg.hasApiKey ? "Clave guardada (" + escapeHtml(cfg.apiKeyMasked) + ") — escribe para cambiar" : "Pega aquí tu clave AIza..."}" autocomplete="off" />
           </div>
           <div class="field">
-            <label>Modelo de Visión</label>
+            <label>Modelo de Visión ${cfg.liveModelsLoaded ? '<span style="font-weight:500;color:var(--ok);font-size:0.78rem;">(lista actualizada de tu API)</span>' : ""}</label>
             <select id="cfg-model">
-              ${(cfg.validModels || ["gemini-2.5-flash"]).map((m) => `<option value="${escapeHtml(m)}" ${cfg.model === m ? "selected" : ""}>${escapeHtml(m)}${m === "gemini-2.5-flash" ? " (Recomendado)" : ""}</option>`).join("")}
+              ${(() => {
+                const list = Array.from(new Set([cfg.model, ...(cfg.validModels || ["gemini-2.5-flash"])].filter(Boolean)));
+                return list
+                  .map((m) => `<option value="${escapeHtml(m)}" ${cfg.model === m ? "selected" : ""}>${escapeHtml(m)}${m === "gemini-2.5-flash" || m === "gemini-3.8-flash" ? " (Recomendado)" : ""}</option>`)
+                  .join("");
+              })()}
             </select>
           </div>
           <div class="field full" style="flex-direction:row;flex-wrap:wrap;gap:10px;">
             <button type="submit" class="btn btn-primary">Guardar configuración IA</button>
             <button type="button" class="btn btn-secondary" id="btn-test-key">🔌 Probar conexión</button>
+            <button type="button" class="btn btn-soft" id="btn-refresh-models">🔄 Cargar modelos disponibles</button>
             ${cfg.hasApiKey ? `<button type="button" class="btn btn-danger-soft" id="btn-clear-key">Quitar clave</button>` : ""}
           </div>
         </form>
@@ -1669,6 +1687,7 @@ function bindSettingsEvents() {
         method: "POST",
         body: JSON.stringify({ apiKey: apiKey || undefined, model }),
       });
+      state.config.liveModelsLoaded = false;
       await refreshData();
       render();
       toast("✨ Configuración de Gemini guardada", "success");
@@ -1696,6 +1715,29 @@ function bindSettingsEvents() {
       btn.textContent = "🔌 Probar conexión";
     }
   };
+
+  const refreshModelsBtn = $("#btn-refresh-models");
+  if (refreshModelsBtn) {
+    refreshModelsBtn.onclick = async () => {
+      refreshModelsBtn.disabled = true;
+      refreshModelsBtn.textContent = "Consultando...";
+      try {
+        const res = await api("/api/models");
+        if (Array.isArray(res.models) && res.models.length) {
+          state.config.validModels = res.models;
+          state.config.liveModelsLoaded = Boolean(res.live);
+          render();
+          toast(`🔄 ${res.models.length} modelos disponibles cargados`, "success");
+        } else {
+          toast("No se encontraron modelos adicionales.");
+        }
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        refreshModelsBtn.disabled = false;
+      }
+    };
+  }
 
   const clearBtn = $("#btn-clear-key");
   if (clearBtn) {
