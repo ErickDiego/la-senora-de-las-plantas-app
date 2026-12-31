@@ -33,7 +33,7 @@ DEFAULT_PORT = int(os.environ.get("PORT", "8080"))
 
 DEFAULT_CONFIG = {
     "apiKey": "",
-    "model": "gemini-2.5-flash",
+    "model": "gemini-3.8-flash",
     "season": "verano",
     "household": {
         "hasCats": True,
@@ -47,12 +47,11 @@ DEFAULT_CONFIG = {
 }
 
 VALID_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-pro",
     "gemini-3.8-flash",
     "gemini-3.5-flash",
-    "gemini-3.1-pro",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-3.1-pro-preview",
 ]
 
 
@@ -85,16 +84,20 @@ def fetch_available_models(api_key):
             continue
         models.append(model_id)
 
-    # Priorizar modelos flash/pro más recientes arriba
+    # Priorizar modelos Gemini 3.x flash más recientes arriba
     def sort_key(name):
-        if "flash" in name and "lite" not in name and "preview" not in name:
+        if name == "gemini-3.8-flash":
             tier = 0
-        elif "flash" in name:
+        elif name.startswith("gemini-3.") and "flash" in name and "image" not in name and "preview" not in name:
             tier = 1
-        elif "pro" in name and "preview" not in name:
+        elif name == "gemini-flash-latest":
             tier = 2
-        else:
+        elif "flash" in name and "image" not in name:
             tier = 3
+        elif "pro" in name and "image" not in name:
+            tier = 4
+        else:
+            tier = 5
         return (tier, name)
 
     models = sorted(set(models), key=sort_key)
@@ -648,7 +651,7 @@ class GardenHandler(BaseHTTPRequestHandler):
                 "hasApiKey": bool(eff_key),
                 "apiKeyMasked": masked,
                 "apiKeySource": "config" if cfg.get("apiKey") else ("env" if eff_key else "none"),
-                "model": cfg.get("model", "gemini-2.5-flash"),
+                "model": cfg.get("model", "gemini-3.8-flash"),
                 "validModels": VALID_MODELS,
                 "season": cfg.get("season", "verano"),
                 "household": cfg.get("household", DEFAULT_CONFIG["household"]),
@@ -775,7 +778,7 @@ class GardenHandler(BaseHTTPRequestHandler):
         if path == "/api/test-key":
             cfg = read_config()
             test_key = str(body.get("apiKey") or "").strip() or get_effective_api_key(cfg)
-            model = body.get("model") or cfg.get("model") or "gemini-2.5-flash"
+            model = body.get("model") or cfg.get("model") or "gemini-3.8-flash"
             if not test_key:
                 self.send_error_json("No hay API key configurada para probar.", 400)
                 return
@@ -821,7 +824,7 @@ class GardenHandler(BaseHTTPRequestHandler):
                     mime, _, _, b64 = parse_data_url(img)
                     parsed_imgs.append((mime, b64))
                 prompt = build_plant_analysis_prompt(context_info, cfg)
-                model = cfg.get("model") or "gemini-2.5-flash"
+                model = cfg.get("model") or "gemini-3.8-flash"
                 result = call_gemini_api(api_key, model, prompt, parsed_imgs)
                 self.send_json(result)
             except Exception as e:
@@ -935,7 +938,7 @@ class GardenHandler(BaseHTTPRequestHandler):
                         mime, _, _, b64 = parse_data_url(img)
                         parsed_imgs.append((mime, b64))
                     prompt = build_rediagnosis_prompt(plant, notes, cfg)
-                    model = cfg.get("model") or "gemini-2.5-flash"
+                    model = cfg.get("model") or "gemini-3.8-flash"
                     diag = call_gemini_api(api_key, model, prompt, parsed_imgs)
                 except Exception as e:
                     self.send_error_json(str(e), 500)

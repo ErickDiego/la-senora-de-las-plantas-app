@@ -8,8 +8,8 @@ const state = {
   config: {
     hasApiKey: false,
     apiKeyMasked: "",
-    model: "gemini-2.5-flash",
-    validModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-pro"],
+    model: "gemini-3.8-flash",
+    validModels: ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.1-pro-preview"],
     liveModelsLoaded: false,
     season: "verano",
     household: {
@@ -1605,9 +1605,9 @@ function renderSettingsView() {
             <label>Modelo de Visión ${cfg.liveModelsLoaded ? '<span style="font-weight:500;color:var(--ok);font-size:0.78rem;">(lista actualizada de tu API)</span>' : ""}</label>
             <select id="cfg-model">
               ${(() => {
-                const list = Array.from(new Set([cfg.model, ...(cfg.validModels || ["gemini-2.5-flash"])].filter(Boolean)));
+                const list = Array.from(new Set([cfg.model, ...(cfg.validModels || ["gemini-3.8-flash"])].filter(Boolean)));
                 return list
-                  .map((m) => `<option value="${escapeHtml(m)}" ${cfg.model === m ? "selected" : ""}>${escapeHtml(m)}${m === "gemini-2.5-flash" || m === "gemini-3.8-flash" ? " (Recomendado)" : ""}</option>`)
+                  .map((m) => `<option value="${escapeHtml(m)}" ${cfg.model === m ? "selected" : ""}>${escapeHtml(m)}${m === "gemini-3.8-flash" || m === "gemini-3.5-flash-lite" ? " (Recomendado)" : ""}</option>`)
                   .join("");
               })()}
             </select>
