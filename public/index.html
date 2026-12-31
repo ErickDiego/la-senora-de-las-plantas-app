@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F4A38" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="La señora de las Plantas App" />
+  <title>La señora de las Plantas App · Cuidado Inteligente de Plantas</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (Desktop) -->
+    <aside class="sidebar">
+      <div class="brand" data-nav="garden" role="button" tabindex="0">
+        <img src="/icon.svg" alt="La señora de las Plantas App" class="brand-logo" />
+        <div>
+          <div class="brand-title">La señora de las Plantas App</div>
+          <div class="brand-sub">Asistente Botánico</div>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Navegación principal">
+        <button class="nav-item active" data-nav="garden">
+          <span class="nav-icon">🌿</span>
+          <span>Mi Jardín</span>
+          <span class="nav-badge" id="nav-plant-count">0</span>
+        </button>
+        <button class="nav-item nav-item-primary" data-nav="analyze">
+          <span class="nav-icon">📷</span>
+          <span>Analizar Planta</span>
+        </button>
+        <button class="nav-item" data-nav="calendar">
+          <span class="nav-icon">💧</span>
+          <span>Calendario Riego</span>
+          <span class="nav-badge nav-badge-alert hidden" id="nav-due-count">0</span>
+        </button>
+        <button class="nav-item" data-nav="settings">
+          <span class="nav-icon">⚙️</span>
+          <span>Ajustes e IA</span>
+          <span class="status-dot" id="nav-api-dot" title="Estado de Gemini AI"></span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="season-pill" id="sidebar-season-pill">☀️ Temporada: Verano</div>
+        <div class="household-pill" id="sidebar-household-pill">🐾 Gatos en casa</div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main-content">
+      <header class="mobile-header">
+        <div class="brand-mini" data-nav="garden">
+          <img src="/icon.svg" alt="" class="brand-logo-sm" />
+          <span>La señora de las Plantas App</span>
+        </div>
+        <button class="btn btn-sm btn-primary" data-nav="analyze">+ Analizar</button>
+      </header>
+
+      <div id="view-container" class="view-container">
+        <div class="loading-screen">
+          <div class="spinner"></div>
+          <p>Cargando tu jardín...</p>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Nav (Mobile) -->
+    <nav class="bottom-nav" aria-label="Navegación móvil">
+      <button class="bottom-nav-item active" data-nav="garden">
+        <span class="bnav-icon">🌿</span>
+        <span class="bnav-label">Jardín</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="analyze">
+        <span class="bnav-icon">📷</span>
+        <span class="bnav-label">Analizar</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="calendar">
+        <span class="bnav-icon">💧</span>
+        <span class="bnav-label">Riego</span>
+        <span class="bnav-badge hidden" id="bnav-due-count">0</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="settings">
+        <span class="bnav-icon">⚙️</span>
+        <span class="bnav-label">Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

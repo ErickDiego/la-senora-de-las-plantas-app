@@ -1,0 +1,13 @@
+# Secretos y configuración local (NUNCA subir API keys)
+data/config.json
+.env
+.env.*
+*.key
+*.pem
+
+# Python y sistema
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db

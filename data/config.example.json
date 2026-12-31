@@ -1,0 +1,14 @@
+{
+  "apiKey": "",
+  "model": "gemini-2.5-flash",
+  "season": "verano",
+  "household": {
+    "hasCats": true,
+    "hasDogs": false,
+    "hasBirds": false,
+    "hasRabbitsRodents": false,
+    "hasReptiles": false,
+    "hasKids": false
+  },
+  "climateNote": "Balcón exterior / clima templado-cálido"
+}

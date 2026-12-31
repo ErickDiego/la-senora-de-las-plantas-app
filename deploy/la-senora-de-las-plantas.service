@@ -1,0 +1,18 @@
+[Unit]
+Description=La señora de las Plantas App (Servidor local de cuidado de plantas)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/la-senora-de-las-plantas-app
+Environment=PORT=8080
+# Opcional: puedes definir tu API key aquí o configurarla desde la web en Ajustes
+# Environment=GEMINI_API_KEY=tu_clave_aqui
+ExecStart=/usr/bin/python3 /home/pi/la-senora-de-las-plantas-app/server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

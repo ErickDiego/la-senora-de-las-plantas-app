@@ -1,0 +1,106 @@
+{
+  "plants": [
+    {
+      "id": "planta-dinero-001",
+      "nickname": "Planta del dinero del balcón",
+      "commonName": "Planta del dinero / Dólar",
+      "otherNames": [
+        "Hiedra sueca",
+        "Dólar",
+        "Menta de moneda"
+      ],
+      "scientificName": "Plectranthus verticillatus",
+      "confidence": "Alta",
+      "location": "Balcón (semisombra luminosa)",
+      "photos": [
+        "/uploads/planta_dinero_3.jpg",
+        "/uploads/planta_dinero_2.jpg",
+        "/uploads/planta_dinero_1.jpg",
+        "/uploads/planta_dinero_4.jpg"
+      ],
+      "createdAt": "2026-12-30T12:30:00",
+      "watering": {
+        "summerDays": 3,
+        "winterDays": 8,
+        "customDays": 3,
+        "amount": "Riego moderado y parejo hasta que drene un poco por los agujeros inferiores, sin dejar agua estancada.",
+        "frequencySummary": "Cada 2 a 4 días en verano · Cada 7 a 10 días en otoño/invierno",
+        "checkMethod": "Prueba del dedo: introduce el dedo 2–3 cm en la tierra; riega solo cuando esa capa superior esté seca al tacto.",
+        "specialNote": "El gotero de botella es útil para ausencias, pero en el día a día deja que la capa superior se seque ligeramente entre riegos para proteger las raíces.",
+        "lastWatered": "2026-12-28T10:00:00"
+      },
+      "sunlight": {
+        "level": "Luz indirecta abundante",
+        "directSun": "Tolera 1–2 horas de sol suave de mañana; evita el sol fuerte de mediodía y tarde.",
+        "details": "La ubicación actual en balcón con semisombra muy luminosa es ideal. El sol directo intenso quema los bordes y marchita las hojas."
+      },
+      "care": {
+        "soil": "Ligero y con buen drenaje (tierra universal + 20–30% perlita). El sustrato actual con perlita se ve muy adecuado.",
+        "humidity": "Moderada (40–60%). Agradece pulverización suave en días muy secos, nunca bajo sol directo.",
+        "temperature": "Ideal entre 15 °C y 25 °C. No tolera heladas; proteger si baja de 5–8 °C.",
+        "fertilizer": "Cada 2–4 semanas en primavera y verano con fertilizante orgánico suave seguro para mascotas (ej. humus de lombriz líquido).",
+        "pruning": "Despuntar los tallos más largos estimula un crecimiento más tupido. Los esquejes enraízan muy fácil en un vaso con agua."
+      },
+      "health": {
+        "status": "bueno",
+        "statusLabel": "Bueno · Crecimiento activo",
+        "summary": "Se observan abundantes brotes nuevos verde brillante en el centro y las puntas. Hay pequeños detalles fáciles de mejorar: un tallo seco en el borde izquierdo, polvo superficial y leves rasgaduras en algunas hojas bajas.",
+        "lastChecked": "2026-12-30T12:30:00",
+        "tasks": [
+          {
+            "id": "task-1",
+            "text": "Cortar desde la base el tallo marrón seco/quebrado del borde izquierdo con tijeras limpias.",
+            "priority": "alta",
+            "done": false
+          },
+          {
+            "id": "task-2",
+            "text": "Limpiar suavemente el polvo de las hojas grandes con un paño húmedo para mejorar la fotosíntesis.",
+            "priority": "media",
+            "done": false
+          },
+          {
+            "id": "task-3",
+            "text": "Revisar el envés de las hojas bajas con pequeños agujeros para descartar insectos (o confirmar que fue roce/juego del gatito).",
+            "priority": "media",
+            "done": false
+          },
+          {
+            "id": "task-4",
+            "text": "Verificar humedad en la zona trasera de la maceta (rama ligeramente caída en la foto superior).",
+            "priority": "baja",
+            "done": false
+          }
+        ]
+      },
+      "safety": {
+        "level": "segura",
+        "cats": "No tóxica",
+        "dogs": "No tóxica",
+        "birds": "No tóxica",
+        "rabbitsRodents": "No tóxica",
+        "reptiles": "No tóxica",
+        "kids": "No tóxica",
+        "toxicParts": "Ninguna (hojas, tallos y flores son seguros).",
+        "symptoms": "Sin toxicidad conocida. Ingerir grandes cantidades de hojas puede causar únicamente malestar digestivo leve y pasajero por la fibra vegetal.",
+        "summary": "Según la ASPCA y guías veterinarias, Plectranthus verticillatus es segura para gatos, perros, aves domésticas, conejos/roedores y reptiles/tortugas (no confundir con la hiedra común Hedera helix ni con Glechoma hederacea, que sí son tóxicas).",
+        "precaution": "Evita usar pesticidas, abrillantadores de hojas o fertilizantes químicos sintéticos si tus mascotas pueden olfatearla o mordisquearla; prefiere abonos orgánicos suaves."
+      },
+      "notes": "Precargada desde tu primer diagnóstico fotográfico. Tu gatito aparece inspeccionándola en el balcón.",
+      "logs": [
+        {
+          "id": "log-2",
+          "type": "diagnostico",
+          "date": "2026-12-30T12:30:00",
+          "note": "Identificación inicial con 4 fotos: Plectranthus verticillatus en buen estado general, con brotes nuevos activos y 4 tareas menores recomendadas."
+        },
+        {
+          "id": "log-1",
+          "type": "riego",
+          "date": "2026-12-28T10:00:00",
+          "note": "Último riego estimado (ajusta esta fecha o toca 'Regar ahora' cuando la riegues)."
+        }
+      ]
+    }
+  ]
+}

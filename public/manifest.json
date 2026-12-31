@@ -1,0 +1,16 @@
+{
+  "name": "La señora de las Plantas App",
+  "short_name": "Sra. Plantas",
+  "description": "Asistente botánico con Gemini AI para identificar plantas, diagnosticar salud y recordar riegos.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F4EE",
+  "theme_color": "#1F4A38",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
