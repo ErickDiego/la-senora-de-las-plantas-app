@@ -30,6 +30,7 @@ const state = {
     location: "",
     season: "",
     notes: "",
+    autoSave: true,
     loading: false,
     result: null,
     error: null,
@@ -1118,12 +1119,19 @@ function renderAnalyzeView() {
 
       ${d.error ? `<div class="banner banner-warn" style="margin-top:16px;margin-bottom:0;">⚠️ ${escapeHtml(d.error)}</div>` : ""}
 
-      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:20px;">
+      <div style="margin-top:16px;">
+        <label class="toggle-chip" style="font-size:0.88rem;">
+          <input type="checkbox" id="analyze-autosave" ${d.autoSave !== false ? "checked" : ""} />
+          <span>🌿 Guardar automáticamente en <strong>Mi Jardín</strong> apenas termine el análisis</span>
+        </label>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-top:18px;">
         <div style="font-size:0.83rem;color:var(--text-muted);">
-          Modelo activo: <strong>${escapeHtml(state.config.model)}</strong> · Perfil hogar incluido automáticamente
+          Modelo activo: <strong>${escapeHtml(state.config.model)}</strong> · Respaldo automático ante saturación (503)
         </div>
         <button class="btn btn-primary btn-lg" id="btn-run-analyze" ${d.loading ? "disabled" : ""}>
-          ${d.loading ? "⏳ Analizando tus fotos con Gemini..." : "✨ Analizar con Gemini AI"}
+          ${d.loading ? "⏳ Analizando y guardando..." : "✨ Analizar con Gemini AI"}
         </button>
       </div>
     </div>
@@ -1325,12 +1333,15 @@ function bindAnalyzeEvents() {
   $("#analyze-location").oninput = (e) => (d.location = e.target.value);
   $("#analyze-season").onchange = (e) => (d.season = e.target.value);
   $("#analyze-notes").oninput = (e) => (d.notes = e.target.value);
+  const autoSaveCb = $("#analyze-autosave");
+  if (autoSaveCb) autoSaveCb.onchange = (e) => (d.autoSave = e.target.checked);
 
   const runAnalysis = async (demo = false) => {
     if (!demo && !d.images.length) {
       toast("Adjunta al menos una foto de tu planta primero.", "error");
       return;
     }
+    const shouldAutoSave = !demo && d.autoSave !== false;
     d.loading = true;
     d.error = null;
     render();
@@ -1343,12 +1354,31 @@ function bindAnalyzeEvents() {
           season: d.season,
           notes: d.notes,
           demo,
+          autoSave: shouldAutoSave,
         }),
       });
+      if (result.savedPlant && result.savedPlant.id) {
+        const savedId = result.savedPlant.id;
+        const usedModel = result._usedModel ? ` (${result._usedModel})` : "";
+        state.analyzeDraft = {
+          images: [],
+          location: "",
+          season: state.config.season || "verano",
+          notes: "",
+          autoSave: true,
+          loading: false,
+          result: null,
+          error: null,
+        };
+        await refreshData();
+        navigate("detail", { plantId: savedId });
+        toast(`🌿 ¡Planta identificada y guardada en Mi Jardín!${usedModel}`, "success");
+        return;
+      }
       d.result = result;
       d.loading = false;
       render();
-      toast(demo ? "Ficha de demostración lista" : "✨ ¡Planta identificada con éxito!", "success");
+      toast(demo ? "Ficha de demostración lista" : "✨ ¡Planta identificada! Pulsa 'Guardar en Mi Jardín' para registrarla.", "success");
     } catch (err) {
       d.loading = false;
       if (err.code === "NO_API_KEY") {

@@ -1,5 +1,6 @@
 # Secretos y configuración local (NUNCA subir API keys)
 data/config.json
+data/server.log
 .env
 .env.*
 *.key

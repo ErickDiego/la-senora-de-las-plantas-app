@@ -27,8 +27,34 @@ DATA_DIR = BASE_DIR / "data"
 UPLOADS_DIR = DATA_DIR / "uploads"
 GARDEN_FILE = DATA_DIR / "garden.json"
 CONFIG_FILE = DATA_DIR / "config.json"
+LOG_FILE = DATA_DIR / "server.log"
 
 DATA_LOCK = threading.Lock()
+LOG_LOCK = threading.Lock()
+
+
+def write_log(line):
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    entry = f"[{ts}] {line}\n"
+    sys.stderr.write(entry)
+    try:
+        with LOG_LOCK:
+            with LOG_FILE.open("a", encoding="utf-8") as f:
+                f.write(entry)
+    except Exception:
+        pass
+
+
+def safe_int_days(val, default=4):
+    """Convierte números o textos como '3-4 días' a un entero positivo seguro."""
+    if isinstance(val, bool) or val is None:
+        return default
+    if isinstance(val, (int, float)):
+        return max(1, min(90, int(round(val))))
+    m = re.search(r"\d+", str(val))
+    if m:
+        return max(1, min(90, int(m.group(0))))
+    return default
 DEFAULT_PORT = int(os.environ.get("PORT", "8080"))
 
 DEFAULT_CONFIG = {
@@ -179,11 +205,13 @@ def parse_data_url(data_url):
     """Extrae (mime_type, raw_bytes, ext) de un data URL base64."""
     if not isinstance(data_url, str):
         raise ValueError("Imagen inválida")
-    match = re.match(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.+)$", data_url, re.DOTALL)
+    match = re.match(r"^data:([a-zA-Z0-9.+/-]+);base64,(.+)$", data_url.strip(), re.DOTALL)
     if not match:
         raise ValueError("Formato de imagen base64 no reconocido")
     mime = match.group(1).lower()
-    b64_data = match.group(2)
+    if not mime.startswith("image/"):
+        mime = "image/jpeg"
+    b64_data = re.sub(r"\s+", "", match.group(2))
     raw = base64.b64decode(b64_data)
     ext_map = {
         "image/jpeg": ".jpg",
@@ -191,6 +219,7 @@ def parse_data_url(data_url):
         "image/png": ".png",
         "image/webp": ".webp",
         "image/heic": ".heic",
+        "image/heif": ".heif",
         "image/gif": ".gif",
     }
     ext = ext_map.get(mime, ".jpg")
@@ -236,18 +265,24 @@ def extract_json_object(text):
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
+    parsed = None
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
     except json.JSONDecodeError:
         start = text.find("{")
         end = text.rfind("}")
         if start != -1 and end != -1 and end > start:
-            return json.loads(text[start : end + 1])
-        raise
+            parsed = json.loads(text[start : end + 1])
+        else:
+            raise
+    if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+        return parsed[0]
+    if not isinstance(parsed, dict):
+        raise ValueError("Gemini no devolvió un objeto JSON válido.")
+    return parsed
 
 
-def call_gemini_api(api_key, model, prompt_text, images_b64):
-    """Llama a la API REST de Gemini Vision y devuelve el JSON estructurado."""
+def _single_gemini_call(api_key, model, prompt_text, images_b64):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model)}:generateContent"
     parts = [{"text": prompt_text}]
     for mime, b64 in images_b64:
@@ -272,19 +307,8 @@ def call_gemini_api(api_key, model, prompt_text, images_b64):
     )
 
     ctx = ssl.create_default_context()
-    try:
-        with urllib.request.urlopen(req, timeout=60, context=ctx) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        try:
-            err_json = json.loads(err_body)
-            msg = err_json.get("error", {}).get("message", err_body)
-        except Exception:
-            msg = err_body
-        raise RuntimeError(f"Error de Gemini API ({e.code}): {msg}")
-    except urllib.error.URLError as e:
-        raise RuntimeError(f"No se pudo conectar con Gemini API: {e.reason}")
+    with urllib.request.urlopen(req, timeout=75, context=ctx) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
 
     candidates = body.get("candidates") or []
     if not candidates:
@@ -298,6 +322,43 @@ def call_gemini_api(api_key, model, prompt_text, images_b64):
     if not raw_text:
         raise RuntimeError("La respuesta de Gemini vino vacía.")
     return extract_json_object(raw_text)
+
+
+def call_gemini_api(api_key, model, prompt_text, images_b64, allow_fallback=True):
+    """Llama a Gemini Vision con respaldo automático si hay 503/429/404 por alta demanda."""
+    candidates_models = [model]
+    if allow_fallback:
+        for fb in ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-flash-latest"):
+            if fb not in candidates_models:
+                candidates_models.append(fb)
+
+    last_err = None
+    for idx, m in enumerate(candidates_models):
+        try:
+            res = _single_gemini_call(api_key, m, prompt_text, images_b64)
+            if isinstance(res, dict):
+                res["_usedModel"] = m
+            if idx > 0:
+                write_log(f"Gemini fallback exitoso usando modelo {m} (original {model})")
+            return res
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="replace")
+            try:
+                err_json = json.loads(err_body)
+                msg = err_json.get("error", {}).get("message", err_body)
+            except Exception:
+                msg = err_body
+            last_err = f"Error de Gemini API ({e.code}): {msg}"
+            write_log(f"Gemini HTTP {e.code} en modelo {m}: {msg[:200]}")
+            if e.code in (503, 429, 404) and allow_fallback and idx < len(candidates_models) - 1:
+                continue
+            raise RuntimeError(last_err)
+        except urllib.error.URLError as e:
+            last_err = f"No se pudo conectar con Gemini API: {e.reason}"
+            write_log(f"Gemini URLError en modelo {m}: {e.reason}")
+            raise RuntimeError(last_err)
+
+    raise RuntimeError(last_err or "No se pudo completar el análisis con Gemini.")
 
 
 def build_plant_analysis_prompt(context_info, cfg):
@@ -459,11 +520,11 @@ def get_demo_analysis(context_info):
 def normalize_plant_payload(raw, cfg):
     now_iso = datetime.datetime.now().replace(microsecond=0).isoformat()
     watering = raw.get("watering") or {}
-    summer_days = max(1, int(watering.get("summerDays") or 4))
-    winter_days = max(1, int(watering.get("winterDays") or 9))
+    summer_days = safe_int_days(watering.get("summerDays"), 4)
+    winter_days = safe_int_days(watering.get("winterDays"), 9)
     season = (cfg.get("season") or "verano").lower()
     default_days = summer_days if season in ("verano", "primavera") else winter_days
-    custom_days = max(1, int(watering.get("customDays") or default_days))
+    custom_days = safe_int_days(watering.get("customDays"), default_days)
 
     health = raw.get("health") or {}
     raw_tasks = health.get("tasks") or []
@@ -599,7 +660,7 @@ class GardenHandler(BaseHTTPRequestHandler):
     server_version = "LaSenoraDeLasPlantasApp/1.0"
 
     def log_message(self, format, *args):
-        sys.stderr.write(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] {self.address_string()} - {format % args}\n")
+        write_log(f"{self.address_string()} - {format % args}")
 
     def send_json(self, data, status=200):
         payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -788,6 +849,7 @@ class GardenHandler(BaseHTTPRequestHandler):
                     model,
                     'Responde únicamente con este JSON: {"ok": true, "message": "Conexión exitosa con Gemini"}',
                     [],
+                    allow_fallback=False,
                 )
                 self.send_json({"ok": True, "model": model, "reply": res})
             except Exception as e:
@@ -826,35 +888,39 @@ class GardenHandler(BaseHTTPRequestHandler):
                 prompt = build_plant_analysis_prompt(context_info, cfg)
                 model = cfg.get("model") or "gemini-3.8-flash"
                 result = call_gemini_api(api_key, model, prompt, parsed_imgs)
+                auto_save = bool(body.get("autoSave", False))
+                if auto_save:
+                    to_save = dict(result)
+                    to_save["photos"] = images[:4]
+                    if context_info.get("location"):
+                        to_save["location"] = context_info["location"]
+                    if context_info.get("notes"):
+                        to_save["notes"] = context_info["notes"]
+                    saved_plant = normalize_plant_payload(to_save, cfg)
+                    garden = read_garden()
+                    garden["plants"].insert(0, saved_plant)
+                    write_garden(garden)
+                    write_log(f"Planta guardada automáticamente tras análisis: {saved_plant['id']} ({saved_plant['commonName']})")
+                    result["savedPlant"] = saved_plant
                 self.send_json(result)
             except Exception as e:
+                write_log(f"Error en /api/analyze: {e}")
                 self.send_error_json(str(e), 500)
             return
 
         # Create plant in garden
-        if path == "/api/models":
-            cfg = read_config()
-            eff_key = get_effective_api_key(cfg)
-            if not eff_key:
-                self.send_json({"models": list(VALID_MODELS), "live": False})
-                return
-            try:
-                live_models = fetch_available_models(eff_key)
-                self.send_json({"models": live_models, "live": True})
-            except Exception as e:
-                self.send_json({"models": list(VALID_MODELS), "live": False, "warning": str(e)})
-            return
-
         if path == "/api/plants":
             cfg = read_config()
             try:
                 new_plant = normalize_plant_payload(body, cfg)
             except Exception as e:
+                write_log(f"Error en POST /api/plants: {e}")
                 self.send_error_json(f"Error guardando la planta: {e}", 400)
                 return
             garden = read_garden()
             garden["plants"].insert(0, new_plant)
             write_garden(garden)
+            write_log(f"Planta guardada manualmente: {new_plant['id']} ({new_plant['commonName']})")
             self.send_json(new_plant, status=201)
             return
 
